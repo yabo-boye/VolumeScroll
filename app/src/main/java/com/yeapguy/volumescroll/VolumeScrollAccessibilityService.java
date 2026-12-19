@@ -79,6 +79,7 @@ public class VolumeScrollAccessibilityService extends AccessibilityService {
 
     @Override
     public void onInterrupt() {
+        stopEdge();
         stopRepeat();
         cancelPendingScroll();
         removeFeedbackOverlay();
@@ -103,8 +104,25 @@ public class VolumeScrollAccessibilityService extends AccessibilityService {
         boolean featureEnabled = settingsRepository.isFeatureEnabled();
         boolean shortcutToggleEnabled = settingsRepository.isShortcutToggleEnabled();
 
+        if (event.getAction() == KeyEvent.ACTION_DOWN && edgeRunning) {
+            // Descendo/subindo ate a ponta: um toque em qualquer volume para.
+            stopEdge();
+            stopRepeat();
+            lastPressKey = KeyEvent.KEYCODE_UNKNOWN;
+            setPressedState(keyCode, true);
+            swallowUp = keyCode;
+            return true;
+        }
+        if (event.getAction() == KeyEvent.ACTION_UP && swallowUp == keyCode) {
+            swallowUp = KeyEvent.KEYCODE_UNKNOWN;
+            setPressedState(keyCode, false);
+            return true;
+        }
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
             if (event.getRepeatCount() > 0) {
+                if (swallowUp == keyCode) {
+                    return true;
+                }
                 return featureEnabled;
             }
 
@@ -177,8 +195,9 @@ public class VolumeScrollAccessibilityService extends AccessibilityService {
     private static final long DOUBLE_MS = 350L;
     private static final long REPEAT_DELAY_MS = 500L;
     private static final long REPEAT_EVERY_MS = MOVE_MS + HOLD_MS + 80L;
-    private static final int EDGE_MAX_STEPS = 80;
+    private static final int EDGE_MAX_STEPS = 60;
     private int lastPressKey = KeyEvent.KEYCODE_UNKNOWN;
+    private int swallowUp = KeyEvent.KEYCODE_UNKNOWN;
     private long lastPressTime = 0L;
     private Runnable repeatRunnable;
 
@@ -209,16 +228,71 @@ public class VolumeScrollAccessibilityService extends AccessibilityService {
         }
     }
 
-    // Sem animacao de arremesso: pede ao app "role uma tela" ate nao dar mais.
-    // Tem limite, porque feeds infinitos nunca chegam ao fim.
+    // Topo/fim: primeiro tenta pular direto (ACTION_SCROLL_TO_POSITION, onde o
+    // app oferece). Se nao der, desce tela por tela; qualquer toque num botao
+    // de volume para na hora. Tem limite, porque feeds infinitos nao tem fim.
+    private boolean edgeRunning = false;
+
+    private void stopEdge() {
+        edgeRunning = false;
+        if (edgeRunnable != null) {
+            handler.removeCallbacks(edgeRunnable);
+            edgeRunnable = null;
+        }
+    }
+
+    private Runnable edgeRunnable;
+
     private void jumpToEdge(final boolean forward, final int step) {
-        if (step >= EDGE_MAX_STEPS || !isScrollAllowedForForegroundApp()) {
+        if (step == 0) {
+            stopEdge();
+            if (jumpDirect(forward)) {
+                return;
+            }
+            edgeRunning = true;
+        }
+        if (!edgeRunning || step >= EDGE_MAX_STEPS || !isScrollAllowedForForegroundApp()) {
+            edgeRunning = false;
             return;
         }
         if (!performScrollWithNodeActions(forward)) {
+            edgeRunning = false;
             return;
         }
-        handler.postDelayed(() -> jumpToEdge(forward, step + 1), 30L);
+        edgeRunnable = () -> jumpToEdge(forward, step + 1);
+        handler.postDelayed(edgeRunnable, 60L);
+    }
+
+    private boolean jumpDirect(boolean forward) {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) {
+            return false;
+        }
+        AccessibilityNodeInfo target = findBestScrollableNode(root, forward);
+        if (target == null) {
+            return false;
+        }
+        AccessibilityNodeInfo.CollectionInfo info = target.getCollectionInfo();
+        if (info == null || info.getRowCount() <= 0) {
+            return false;
+        }
+        boolean supported = false;
+        List<AccessibilityNodeInfo.AccessibilityAction> actions = target.getActionList();
+        if (actions != null) {
+            for (AccessibilityNodeInfo.AccessibilityAction a : actions) {
+                if (a != null && a.getId() == AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_TO_POSITION.getId()) {
+                    supported = true;
+                    break;
+                }
+            }
+        }
+        if (!supported) {
+            return false;
+        }
+        android.os.Bundle args = new android.os.Bundle();
+        args.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_ROW_INT, forward ? info.getRowCount() - 1 : 0);
+        args.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_COLUMN_INT, 0);
+        return target.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_TO_POSITION.getId(), args);
     }
 
     private void schedulePendingScroll(int keyCode) {
