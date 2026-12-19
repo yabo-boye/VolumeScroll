@@ -42,6 +42,7 @@ public class MainActivity extends AppCompatActivity {
     private MaterialSwitch featureSwitch;
     private MaterialSwitch appFilterSwitch;
     private MaterialSwitch invertDirectionSwitch;
+    private MaterialSwitch exactPageSwitch;
     private MaterialSwitch dualKeyToggleSwitch;
     private Slider stepsSlider;
     private TextView stepsLabelText;
@@ -63,6 +64,7 @@ public class MainActivity extends AppCompatActivity {
         featureSwitch = findViewById(R.id.switchFeature);
         appFilterSwitch = findViewById(R.id.switchAppFilter);
         invertDirectionSwitch = findViewById(R.id.switchInvertDirection);
+        exactPageSwitch = findViewById(R.id.switchExactPage);
         dualKeyToggleSwitch = findViewById(R.id.switchDualKeyToggle);
         stepsSlider = findViewById(R.id.sliderSteps);
         stepsLabelText = findViewById(R.id.textStepsLabel);
@@ -91,6 +93,8 @@ public class MainActivity extends AppCompatActivity {
 
         invertDirectionSwitch.setOnCheckedChangeListener((buttonView, isChecked) ->
                 settingsRepository.setInvertDirectionEnabled(isChecked));
+        exactPageSwitch.setOnCheckedChangeListener((buttonView, isChecked) ->
+                settingsRepository.setExactPageEnabled(isChecked));
 
         dualKeyToggleSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
             settingsRepository.setShortcutToggleEnabled(isChecked);
@@ -154,6 +158,7 @@ public class MainActivity extends AppCompatActivity {
         featureSwitch.setChecked(featureEnabled);
         appFilterSwitch.setChecked(appFilterEnabled);
         invertDirectionSwitch.setChecked(invertEnabled);
+        exactPageSwitch.setChecked(settingsRepository.isExactPageEnabled());
         dualKeyToggleSwitch.setChecked(dualKeyToggleEnabled);
         stepsSlider.setValue(scrollPercent);
         stepsValueText.setText(formatPercent(scrollPercent));
@@ -175,6 +180,7 @@ public class MainActivity extends AppCompatActivity {
         appFilterSwitch.setEnabled(appFilterToggleEnabled);
         selectAppsButton.setEnabled(appPickerEnabled);
         invertDirectionSwitch.setEnabled(secondaryEnabled);
+        exactPageSwitch.setEnabled(secondaryEnabled);
         stepsSlider.setEnabled(secondaryEnabled);
         stepsLabelText.setEnabled(secondaryEnabled);
         stepsValueText.setEnabled(secondaryEnabled);
@@ -191,6 +197,7 @@ public class MainActivity extends AppCompatActivity {
         appFilterSwitch.setAlpha(appFilterAlpha);
         selectAppsButton.setAlpha(appPickerAlpha);
         invertDirectionSwitch.setAlpha(alpha);
+        exactPageSwitch.setAlpha(alpha);
         stepsSlider.setAlpha(alpha);
         stepsLabelText.setAlpha(alpha);
         stepsValueText.setAlpha(alpha);

@@ -334,7 +334,8 @@ public class VolumeScrollAccessibilityService extends AccessibilityService {
 
         // Primeiro a rolagem de uma tela do proprio app (exata, sem arremesso);
         // o gesto de arrastar so entra onde o app nao oferece essa acao.
-        boolean handled = performScrollWithNodeActions(shouldScrollForward);
+        boolean handled = settingsRepository.isExactPageEnabled()
+                && performScrollWithNodeActions(shouldScrollForward);
         if (!handled) {
             handled = performSmoothScrollWithGesture(
                     shouldScrollForward,

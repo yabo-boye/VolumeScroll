@@ -192,6 +192,14 @@
                     android:layout_marginTop="16dp"
                     android:text="@string/label_invert_direction"
                     android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchExactPage"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:text="Uma tela exata (rolagem do proprio app). Desligado: arrasto do tamanho ajustado acima"
+                    android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
     </LinearLayout>
