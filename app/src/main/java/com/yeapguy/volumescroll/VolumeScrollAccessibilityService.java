@@ -89,6 +89,9 @@ public class VolumeScrollAccessibilityService extends AccessibilityService {
         removeFeedbackOverlay();
     }
 
+    private static final long MOVE_MS = 280L;
+    private static final long HOLD_MS = 90L;
+
     @Override
     protected boolean onKeyEvent(KeyEvent event) {
         int keyCode = event.getKeyCode();
@@ -359,7 +362,8 @@ public class VolumeScrollAccessibilityService extends AccessibilityService {
 
         float safeAmount = Math.max(6.125f, Math.min(scrollAmount, 10.5f));
 
-        float distanceRatio = 0.04f + ((safeAmount - 3.0f) * 0.035f);
+        // Pagina inteira: de 35% a 80% da altura, conforme o ajuste do app.
+        float distanceRatio = 0.35f + ((safeAmount - 6.125f) / (10.5f - 6.125f)) * 0.45f;
         float distancePx = height * distanceRatio;
         float x = width * 0.5f;
         float centerY = height * 0.5f;
@@ -367,15 +371,25 @@ public class VolumeScrollAccessibilityService extends AccessibilityService {
         float startY = forward ? centerY + halfDistance : centerY - halfDistance;
         float endY = forward ? centerY - halfDistance : centerY + halfDistance;
 
-        long duration = 130L;
+        // Arrasto devagar e o dedo fica parado antes de sair: os rastreadores
+        // de velocidade do Android zeram depois de 40 ms parado, entao a
+        // lista anda exatamente a distancia do arrasto, sem arremesso.
         Path path = new Path();
         path.moveTo(x, startY);
         path.lineTo(x, endY);
+        final GestureDescription.StrokeDescription move =
+                new GestureDescription.StrokeDescription(path, 0, MOVE_MS, true);
+        Path still = new Path();
+        still.moveTo(x, endY);
+        final GestureDescription.StrokeDescription hold = move.continueStroke(still, 0, HOLD_MS, false);
 
-        GestureDescription.StrokeDescription stroke =
-                new GestureDescription.StrokeDescription(path, 0, duration, false);
-        GestureDescription gesture = new GestureDescription.Builder().addStroke(stroke).build();
-        return dispatchGesture(gesture, null, null);
+        GestureDescription first = new GestureDescription.Builder().addStroke(move).build();
+        return dispatchGesture(first, new GestureResultCallback() {
+            @Override
+            public void onCompleted(GestureDescription gestureDescription) {
+                dispatchGesture(new GestureDescription.Builder().addStroke(hold).build(), null, null);
+            }
+        }, null);
     }
 
     private boolean performScrollWithNodeActions(boolean forward) {
