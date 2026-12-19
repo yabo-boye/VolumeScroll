@@ -332,12 +332,14 @@ public class VolumeScrollAccessibilityService extends AccessibilityService {
             shouldScrollForward = !shouldScrollForward;
         }
 
-        boolean handled = performSmoothScrollWithGesture(
-                shouldScrollForward,
-                settingsRepository.getScrollAmount()
-        );
+        // Primeiro a rolagem de uma tela do proprio app (exata, sem arremesso);
+        // o gesto de arrastar so entra onde o app nao oferece essa acao.
+        boolean handled = performScrollWithNodeActions(shouldScrollForward);
         if (!handled) {
-            handled = performScrollWithNodeActions(shouldScrollForward);
+            handled = performSmoothScrollWithGesture(
+                    shouldScrollForward,
+                    settingsRepository.getScrollAmount()
+            );
         }
     }
 
