@@ -79,6 +79,7 @@ public class VolumeScrollAccessibilityService extends AccessibilityService {
 
     @Override
     public void onInterrupt() {
+        stopRepeat();
         cancelPendingScroll();
         removeFeedbackOverlay();
     }
@@ -109,6 +110,9 @@ public class VolumeScrollAccessibilityService extends AccessibilityService {
 
             setPressedState(keyCode, true);
 
+            if (volumeUpPressed && volumeDownPressed) {
+                stopRepeat();
+            }
             if (shortcutToggleEnabled && volumeUpPressed && volumeDownPressed) {
                 cancelPendingScroll();
                 if (!chordConsumed) {
@@ -130,16 +134,30 @@ public class VolumeScrollAccessibilityService extends AccessibilityService {
                 return false;
             }
 
+            long now = android.os.SystemClock.uptimeMillis();
+            boolean doublePress = keyCode == lastPressKey && now - lastPressTime < DOUBLE_MS;
+            lastPressKey = keyCode;
+            lastPressTime = now;
+            if (doublePress) {
+                // Dois toques: vai ao topo (volume+) ou ao fim (volume-), como Home/End.
+                cancelPendingScroll();
+                stopRepeat();
+                lastPressKey = KeyEvent.KEYCODE_UNKNOWN;
+                jumpToEdge(isForward(keyCode), 0);
+                return true;
+            }
             if (shortcutToggleEnabled) {
                 schedulePendingScroll(keyCode);
             } else {
                 cancelPendingScroll();
                 executeScrollForKeyCode(keyCode);
             }
+            startRepeat(keyCode);
             return true;
         }
 
         if (event.getAction() == KeyEvent.ACTION_UP) {
+            stopRepeat();
             setPressedState(keyCode, false);
             if (wasKeyPassedToSystem(keyCode)) {
                 markKeyPassedToSystem(keyCode, false);
@@ -152,6 +170,55 @@ public class VolumeScrollAccessibilityService extends AccessibilityService {
         }
 
         return super.onKeyEvent(event);
+    }
+
+
+    // ---- Segurar = pagina atras de pagina (PageDown); dois toques = Home/End ----
+    private static final long DOUBLE_MS = 350L;
+    private static final long REPEAT_DELAY_MS = 500L;
+    private static final long REPEAT_EVERY_MS = MOVE_MS + HOLD_MS + 80L;
+    private static final int EDGE_MAX_STEPS = 80;
+    private int lastPressKey = KeyEvent.KEYCODE_UNKNOWN;
+    private long lastPressTime = 0L;
+    private Runnable repeatRunnable;
+
+    private boolean isForward(int keyCode) {
+        boolean forward = keyCode == KeyEvent.KEYCODE_VOLUME_DOWN;
+        return settingsRepository.isInvertDirectionEnabled() ? !forward : forward;
+    }
+
+    private void startRepeat(final int keyCode) {
+        stopRepeat();
+        repeatRunnable = new Runnable() {
+            @Override
+            public void run() {
+                if (volumeUpPressed && volumeDownPressed) {
+                    return;
+                }
+                executeScrollForKeyCode(keyCode);
+                handler.postDelayed(this, REPEAT_EVERY_MS);
+            }
+        };
+        handler.postDelayed(repeatRunnable, REPEAT_DELAY_MS);
+    }
+
+    private void stopRepeat() {
+        if (repeatRunnable != null) {
+            handler.removeCallbacks(repeatRunnable);
+            repeatRunnable = null;
+        }
+    }
+
+    // Sem animacao de arremesso: pede ao app "role uma tela" ate nao dar mais.
+    // Tem limite, porque feeds infinitos nunca chegam ao fim.
+    private void jumpToEdge(final boolean forward, final int step) {
+        if (step >= EDGE_MAX_STEPS || !isScrollAllowedForForegroundApp()) {
+            return;
+        }
+        if (!performScrollWithNodeActions(forward)) {
+            return;
+        }
+        handler.postDelayed(() -> jumpToEdge(forward, step + 1), 30L);
     }
 
     private void schedulePendingScroll(int keyCode) {
