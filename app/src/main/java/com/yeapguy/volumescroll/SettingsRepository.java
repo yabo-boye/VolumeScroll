@@ -12,6 +12,7 @@ public final class SettingsRepository {
     private static final String KEY_FEATURE_ENABLED = "feature_enabled";
     private static final String KEY_INVERT_DIRECTION = "invert_direction";
     private static final String KEY_EXACT_PAGE = "exact_page";
+    private static final String KEY_FILTER_EXCLUDE = "filter_exclude";
     private static final String KEY_SCROLL_AMOUNT = "scroll_amount";
     private static final String KEY_SHORTCUT_TOGGLE_ENABLED = "shortcut_toggle_enabled";
     private static final String KEY_APP_FILTER_ENABLED = "app_filter_enabled";
@@ -49,6 +50,14 @@ public final class SettingsRepository {
 
     public void setInvertDirectionEnabled(boolean enabled) {
         sharedPreferences.edit().putBoolean(KEY_INVERT_DIRECTION, enabled).apply();
+    }
+
+    public boolean isFilterExcludeMode() {
+        return sharedPreferences.getBoolean(KEY_FILTER_EXCLUDE, false);
+    }
+
+    public void setFilterExcludeMode(boolean exclude) {
+        sharedPreferences.edit().putBoolean(KEY_FILTER_EXCLUDE, exclude).apply();
     }
 
     public boolean isExactPageEnabled() {

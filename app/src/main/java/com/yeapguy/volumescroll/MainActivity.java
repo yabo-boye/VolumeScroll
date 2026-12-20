@@ -43,6 +43,7 @@ public class MainActivity extends AppCompatActivity {
     private MaterialSwitch appFilterSwitch;
     private MaterialSwitch invertDirectionSwitch;
     private MaterialSwitch exactPageSwitch;
+    private MaterialSwitch filterExcludeSwitch;
     private MaterialSwitch dualKeyToggleSwitch;
     private Slider stepsSlider;
     private TextView stepsLabelText;
@@ -65,6 +66,7 @@ public class MainActivity extends AppCompatActivity {
         appFilterSwitch = findViewById(R.id.switchAppFilter);
         invertDirectionSwitch = findViewById(R.id.switchInvertDirection);
         exactPageSwitch = findViewById(R.id.switchExactPage);
+        filterExcludeSwitch = findViewById(R.id.switchFilterExclude);
         dualKeyToggleSwitch = findViewById(R.id.switchDualKeyToggle);
         stepsSlider = findViewById(R.id.sliderSteps);
         stepsLabelText = findViewById(R.id.textStepsLabel);
@@ -95,6 +97,8 @@ public class MainActivity extends AppCompatActivity {
                 settingsRepository.setInvertDirectionEnabled(isChecked));
         exactPageSwitch.setOnCheckedChangeListener((buttonView, isChecked) ->
                 settingsRepository.setExactPageEnabled(isChecked));
+        filterExcludeSwitch.setOnCheckedChangeListener((buttonView, isChecked) ->
+                settingsRepository.setFilterExcludeMode(isChecked));
 
         dualKeyToggleSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
             settingsRepository.setShortcutToggleEnabled(isChecked);
@@ -159,6 +163,7 @@ public class MainActivity extends AppCompatActivity {
         appFilterSwitch.setChecked(appFilterEnabled);
         invertDirectionSwitch.setChecked(invertEnabled);
         exactPageSwitch.setChecked(settingsRepository.isExactPageEnabled());
+        filterExcludeSwitch.setChecked(settingsRepository.isFilterExcludeMode());
         dualKeyToggleSwitch.setChecked(dualKeyToggleEnabled);
         stepsSlider.setValue(scrollPercent);
         stepsValueText.setText(formatPercent(scrollPercent));
@@ -178,6 +183,7 @@ public class MainActivity extends AppCompatActivity {
         featureSwitch.setEnabled(mainToggleEnabled);
         dualKeyToggleSwitch.setEnabled(dualToggleEnabled);
         appFilterSwitch.setEnabled(appFilterToggleEnabled);
+        filterExcludeSwitch.setEnabled(appPickerEnabled);
         selectAppsButton.setEnabled(appPickerEnabled);
         invertDirectionSwitch.setEnabled(secondaryEnabled);
         exactPageSwitch.setEnabled(secondaryEnabled);
@@ -195,6 +201,7 @@ public class MainActivity extends AppCompatActivity {
         dualKeyToggleSwitch.setAlpha(dualAlpha);
         featureSwitch.setAlpha(mainAlpha);
         appFilterSwitch.setAlpha(appFilterAlpha);
+        filterExcludeSwitch.setAlpha(appPickerEnabled ? 1.0f : 0.45f);
         selectAppsButton.setAlpha(appPickerAlpha);
         invertDirectionSwitch.setAlpha(alpha);
         exactPageSwitch.setAlpha(alpha);

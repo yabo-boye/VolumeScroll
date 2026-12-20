@@ -349,16 +349,14 @@ public class VolumeScrollAccessibilityService extends AccessibilityService {
             return true;
         }
 
-        Set<String> allowedPackages = settingsRepository.getAllowedAppPackages();
-        if (allowedPackages.isEmpty()) {
-            return false;
-        }
-
+        Set<String> listed = settingsRepository.getAllowedAppPackages();
         String foregroundPackage = getForegroundPackageName();
-        if (foregroundPackage == null || foregroundPackage.isEmpty()) {
-            return false;
+        boolean inList = foregroundPackage != null && listed.contains(foregroundPackage);
+        if (settingsRepository.isFilterExcludeMode()) {
+            // Lista de exclusao: tudo pagina, menos os apps marcados.
+            return foregroundPackage != null && !inList;
         }
-        return allowedPackages.contains(foregroundPackage);
+        return inList;
     }
 
     private String getForegroundPackageName() {
@@ -554,20 +552,80 @@ public class VolumeScrollAccessibilityService extends AccessibilityService {
         return target.performAction(action);
     }
 
+    // Escolhe a lista VERTICAL maior da tela. Abas e carrosseis (ViewPager,
+    // listas horizontais) ficam de fora: antes o primeiro rolavel achado era
+    // a fileira de abas do Spotify, e o volume trocava de aba em vez de rolar.
     private AccessibilityNodeInfo findBestScrollableNode(AccessibilityNodeInfo root, boolean forward) {
-        AccessibilityNodeInfo focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-        AccessibilityNodeInfo fromFocusedTree = findScrollableInAncestors(focused, forward);
-        if (fromFocusedTree != null) {
-            return fromFocusedTree;
+        AccessibilityNodeInfo best = null;
+        long bestArea = -1;
+        Deque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
+        queue.add(root);
+        android.graphics.Rect r = new android.graphics.Rect();
+        int visited = 0;
+        while (!queue.isEmpty() && visited < 2500) {
+            AccessibilityNodeInfo node = queue.removeFirst();
+            visited++;
+            if (node == null) {
+                continue;
+            }
+            if (node.isVisibleToUser() && canScroll(node, forward) && !isHorizontal(node)) {
+                node.getBoundsInScreen(r);
+                long area = (long) Math.max(0, r.width()) * Math.max(0, r.height());
+                if (area > bestArea) {
+                    bestArea = area;
+                    best = node;
+                }
+            }
+            for (int i = 0; i < node.getChildCount(); i++) {
+                AccessibilityNodeInfo child = node.getChild(i);
+                if (child != null) {
+                    queue.addLast(child);
+                }
+            }
         }
+        return best;
+    }
 
-        AccessibilityNodeInfo accessibilityFocused = root.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
-        AccessibilityNodeInfo fromA11yFocusedTree = findScrollableInAncestors(accessibilityFocused, forward);
-        if (fromA11yFocusedTree != null) {
-            return fromA11yFocusedTree;
+    private boolean isHorizontal(AccessibilityNodeInfo node) {
+        CharSequence cls = node.getClassName();
+        if (cls != null) {
+            String c = cls.toString();
+            if (c.contains("ViewPager") || c.contains("HorizontalScrollView") || c.contains("TabLayout")) {
+                return true;
+            }
         }
-
-        return breadthFirstScrollableSearch(root, forward);
+        AccessibilityNodeInfo.CollectionInfo info = node.getCollectionInfo();
+        if (info != null && info.getRowCount() <= 1 && info.getColumnCount() > 1) {
+            return true;
+        }
+        boolean vertical = false, horizontal = false;
+        List<AccessibilityNodeInfo.AccessibilityAction> actions = node.getActionList();
+        if (actions != null) {
+            for (AccessibilityNodeInfo.AccessibilityAction a : actions) {
+                if (a == null) continue;
+                int id = a.getId();
+                if (id == AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_DOWN.getId()
+                        || id == AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_UP.getId()
+                        || id == AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_DOWN.getId()
+                        || id == AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_UP.getId()) {
+                    vertical = true;
+                }
+                if (id == AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_LEFT.getId()
+                        || id == AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_RIGHT.getId()
+                        || id == AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_LEFT.getId()
+                        || id == AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_RIGHT.getId()) {
+                    horizontal = true;
+                }
+            }
+        }
+        if (horizontal && !vertical) {
+            return true;
+        }
+        // Mais largo que alto e baixo (fileira de abas/carrossel).
+        android.graphics.Rect r = new android.graphics.Rect();
+        node.getBoundsInScreen(r);
+        int screenH = getResources().getDisplayMetrics().heightPixels;
+        return !vertical && r.height() < screenH * 0.25f && r.width() > r.height() * 2;
     }
 
     private AccessibilityNodeInfo findScrollableInAncestors(AccessibilityNodeInfo node, boolean forward) {

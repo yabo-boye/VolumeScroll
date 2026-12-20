@@ -136,6 +136,14 @@
                     android:text="@string/label_app_filter"
                     android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
 
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchFilterExclude"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Lista de exclusao: os apps marcados ficam FORA (volume normal); todos os outros paginam"
+                    android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
+
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/buttonSelectApps"
                     style="@style/Widget.Material3.Button.OutlinedButton"
