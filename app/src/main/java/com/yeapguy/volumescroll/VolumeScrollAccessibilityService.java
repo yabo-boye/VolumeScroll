@@ -334,14 +334,24 @@ public class VolumeScrollAccessibilityService extends AccessibilityService {
 
         // Primeiro a rolagem de uma tela do proprio app (exata, sem arremesso);
         // o gesto de arrastar so entra onde o app nao oferece essa acao.
-        boolean handled = settingsRepository.isExactPageEnabled()
-                && performScrollWithNodeActions(shouldScrollForward);
-        if (!handled) {
-            handled = performSmoothScrollWithGesture(
-                    shouldScrollForward,
-                    settingsRepository.getScrollAmount()
-            );
+        if (settingsRepository.isExactPageEnabled()) {
+            if (performScrollWithNodeActions(shouldScrollForward)) {
+                return;
+            }
+            AccessibilityNodeInfo root = getRootInActiveWindow();
+            if (root != null && hasVerticalScrollable(root)) {
+                // Tem lista vertical, so que chegou na ponta: nao faz nada
+                // (nao troca de aba sem querer).
+                return;
+            }
+            if (root != null) {
+                // Sem lista vertical na tela (leitor de livro, galeria):
+                // vira a pagina para o lado. Volume- = proxima, volume+ = anterior.
+                turnPageSideways(root, shouldScrollForward);
+                return;
+            }
         }
+        performSmoothScrollWithGesture(shouldScrollForward, settingsRepository.getScrollAmount());
     }
 
     private boolean isScrollAllowedForForegroundApp() {
@@ -584,6 +594,57 @@ public class VolumeScrollAccessibilityService extends AccessibilityService {
             }
         }
         return best;
+    }
+
+    private boolean hasVerticalScrollable(AccessibilityNodeInfo root) {
+        Deque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
+        queue.add(root);
+        int visited = 0;
+        while (!queue.isEmpty() && visited < 2500) {
+            AccessibilityNodeInfo node = queue.removeFirst();
+            visited++;
+            if (node == null) continue;
+            if (node.isVisibleToUser() && node.isScrollable() && !isHorizontal(node)) {
+                return true;
+            }
+            for (int i = 0; i < node.getChildCount(); i++) {
+                AccessibilityNodeInfo child = node.getChild(i);
+                if (child != null) queue.addLast(child);
+            }
+        }
+        return false;
+    }
+
+    private void turnPageSideways(AccessibilityNodeInfo root, boolean forward) {
+        // 1) carrossel/pager com acao propria
+        Deque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
+        queue.add(root);
+        int visited = 0;
+        while (!queue.isEmpty() && visited < 2500) {
+            AccessibilityNodeInfo node = queue.removeFirst();
+            visited++;
+            if (node == null) continue;
+            if (node.isVisibleToUser() && canScroll(node, forward) && isHorizontal(node)) {
+                int action = forward
+                        ? AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD.getId()
+                        : AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD.getId();
+                if (node.performAction(action)) return;
+            }
+            for (int i = 0; i < node.getChildCount(); i++) {
+                AccessibilityNodeInfo child = node.getChild(i);
+                if (child != null) queue.addLast(child);
+            }
+        }
+        // 2) deslize lateral no meio da tela (como o dedo virando a pagina)
+        DisplayMetrics metrics = getResources().getDisplayMetrics();
+        float y = metrics.heightPixels * 0.5f;
+        float a = metrics.widthPixels * 0.8f, b = metrics.widthPixels * 0.2f;
+        Path path = new Path();
+        path.moveTo(forward ? a : b, y);
+        path.lineTo(forward ? b : a, y);
+        GestureDescription.StrokeDescription stroke =
+                new GestureDescription.StrokeDescription(path, 0, 160L, false);
+        dispatchGesture(new GestureDescription.Builder().addStroke(stroke).build(), null, null);
     }
 
     private boolean isHorizontal(AccessibilityNodeInfo node) {
