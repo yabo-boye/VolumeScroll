@@ -615,35 +615,21 @@ public class VolumeScrollAccessibilityService extends AccessibilityService {
         return false;
     }
 
+    // Virar pagina lateral, igual para qualquer app (leitor, galeria, abas):
+    // um deslize rapido quase de borda a borda. Todo paginador do Android
+    // (ViewPager, pager do Compose, leitores) troca de pagina inteira quando o
+    // dedo atravessa a tela depressa. Comeca a 12% da borda para nao acionar
+    // o gesto de voltar do sistema. Nao usa a acao de acessibilidade porque
+    // em alguns apps ela anda so um pedaco da pagina.
     private void turnPageSideways(AccessibilityNodeInfo root, boolean forward) {
-        // 1) carrossel/pager com acao propria
-        Deque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
-        queue.add(root);
-        int visited = 0;
-        while (!queue.isEmpty() && visited < 2500) {
-            AccessibilityNodeInfo node = queue.removeFirst();
-            visited++;
-            if (node == null) continue;
-            if (node.isVisibleToUser() && canScroll(node, forward) && isHorizontal(node)) {
-                int action = forward
-                        ? AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD.getId()
-                        : AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD.getId();
-                if (node.performAction(action)) return;
-            }
-            for (int i = 0; i < node.getChildCount(); i++) {
-                AccessibilityNodeInfo child = node.getChild(i);
-                if (child != null) queue.addLast(child);
-            }
-        }
-        // 2) deslize lateral no meio da tela (como o dedo virando a pagina)
         DisplayMetrics metrics = getResources().getDisplayMetrics();
         float y = metrics.heightPixels * 0.5f;
-        float a = metrics.widthPixels * 0.8f, b = metrics.widthPixels * 0.2f;
+        float a = metrics.widthPixels * 0.88f, b = metrics.widthPixels * 0.12f;
         Path path = new Path();
         path.moveTo(forward ? a : b, y);
         path.lineTo(forward ? b : a, y);
         GestureDescription.StrokeDescription stroke =
-                new GestureDescription.StrokeDescription(path, 0, 160L, false);
+                new GestureDescription.StrokeDescription(path, 0, 90L, false);
         dispatchGesture(new GestureDescription.Builder().addStroke(stroke).build(), null, null);
     }
 
